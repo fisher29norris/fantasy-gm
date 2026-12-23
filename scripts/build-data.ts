@@ -35,6 +35,12 @@ async function get(url: string): Promise<Download> {
   }
 }
 
+/** The release copy sometimes disappears. nflverse keeps the original, with the same columns, in its nfldata repository. */
+const getSchedule = () => get(`${NFLVERSE}/schedules/games.csv`).catch((error: unknown) => {
+  console.warn(`${String(error)}. Using the nfldata copy.`)
+  return get('https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv')
+})
+
 interface Contract { gsis_id: string | null; year_signed: number | null; years: number | null; apy: number | null; is_active: boolean | null }
 
 async function getContracts() {
@@ -84,7 +90,7 @@ const statsFile = (year: number) => get(`${NFLVERSE}/stats_player/stats_player_w
 const [stats, lastStats, schedule, contracts] = await Promise.all([
   state.season_type === 'regular' && state.week > 1 ? statsFile(season) : statsFile(season).catch(() => null),
   statsFile(season - 1),
-  get(`${NFLVERSE}/schedules/games.csv`),
+  getSchedule(),
   getContracts(),
 ])
 const [sleeper, roster, nflPlayers, ids] = await Promise.all([
