@@ -5,9 +5,11 @@ import type { League, MatchupSide } from '../../core/types.ts'
 import { ago, ordinal, pts, record, STANCE_LABEL, teamLabel, teamOf } from '../format.ts'
 import { Card, Fold, PlayerRow } from '../parts.tsx'
 import type { AppState } from '../useApp.ts'
+import type { NumbersState } from '../useNumbers.ts'
+import { LineupMove } from './Lineup.tsx'
 import { Loading } from './Loading.tsx'
 
-export function Home({ app }: { app: AppState }) {
+export function Home({ app, numbers }: { app: AppState; numbers: NumbersState }) {
   const league = app.league.data
   if (!league) return <Loading app={app} />
   const me = league.teams.find((t) => t.rosterId === league.myRosterId)
@@ -21,7 +23,8 @@ export function Home({ app }: { app: AppState }) {
   return (
     <>
       <LineupCheck app={app} league={league} />
-      {league.matchup ? <MatchupCard app={app} league={league} /> : (
+      <LineupMove league={league} numbers={numbers} />
+      {league.matchup ? <MatchupCard app={app} league={league} numbers={numbers} /> : (
         <Card title={league.phase === 'offseason' ? 'Offseason' : 'Matchup'}>
           <p className="text-dim">
             {league.phase === 'offseason'
@@ -78,7 +81,8 @@ function LineupCheck({ app, league }: { app: AppState; league: League }) {
   )
 }
 
-function MatchupCard({ app, league }: { app: AppState; league: League }) {
+function MatchupCard({ app, league, numbers }: { app: AppState; league: League; numbers: NumbersState }) {
+  const forecast = numbers.plan?.forecast
   const { matchup } = league
   if (!matchup) return null
   const opponent = matchup.opponent && teamOf(league, matchup.opponent.rosterId)
@@ -92,6 +96,7 @@ function MatchupCard({ app, league }: { app: AppState; league: League }) {
           <Score name={teamLabel(opponent)} points={matchup.opponent.points} right />
         </div>
       ) : <p className="text-dim">No opponent this week.</p>}
+      {forecast && <p className="mt-2 text-sm text-dim">Projected {pts(forecast.mine)} to {pts(forecast.theirs)} with the recommended lineup, about a {Math.round(forecast.winChance * 100)}% chance to win.</p>}
       <div className="mt-3 grid gap-2">
         <Lineup app={app} league={league} side={matchup.mine} title="My starters" />
         {matchup.opponent && opponent && <Lineup app={app} league={league} side={matchup.opponent} title={`${teamLabel(opponent)}'s starters`} />}

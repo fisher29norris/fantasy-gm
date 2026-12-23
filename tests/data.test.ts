@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { buildLookups, matchPlayer } from '../scripts/lib/match.ts'
+import { parseGames, parseStats } from '../scripts/lib/nflverse.ts'
 import { loadSaved, type Loaded } from '../src/data/load.ts'
 import { createStore } from '../src/data/store.ts'
 
@@ -46,5 +47,22 @@ describe('saved data', () => {
     await store.remove('league')
     expect(await store.get('league:1')).toBeNull()
     expect((await store.get<number>('nfl'))?.value).toBe(2)
+  })
+})
+
+describe('reading nflverse stats', () => {
+  const header = 'player_id,player_display_name,position,season,week,season_type,team,opponent_team,attempts,carries,targets,passing_yards,passing_tds,passing_interceptions,passing_2pt_conversions,rushing_yards,rushing_tds,rushing_2pt_conversions,receptions,receiving_yards,receiving_tds,receiving_2pt_conversions,fumbles_total,fumbles_lost_total,special_teams_tds'
+  const row = 'X,Two Way,CB,2026,3,REG,LA,KC,0,0,7,0,0,0,0,0,0,0,5,60,1,0,0,0,0'
+  it('uses the fantasy position for a player listed on defense', () => {
+    expect(parseStats(`${header}\n${row}`)).toHaveLength(0)
+    expect(parseStats(`${header}\n${row}`, new Map([['X', 'WR']]))[0]).toMatchObject({ position: 'WR', team: 'LAR', targets: 7, stats: { rec: 5, rec_yd: 60, rec_td: 1 } })
+  })
+  it('stops when a column it needs disappears', () => {
+    expect(() => parseStats(`${header.replace('receptions', 'catches')}\n${row}`)).toThrow('receptions')
+  })
+  it('reads kickoff times as US Eastern, in both halves of the year', () => {
+    const csv = 'season,game_type,week,gameday,gametime,away_team,home_team,spread_line,total_line\n2026,REG,1,2026-09-13,13:00,KC,LA,3,45\n2026,REG,16,2026-12-24,20:15,HOU,PHI,,'
+    const [a, b] = parseGames(csv, [2026])
+    expect([a!.kickoff, a!.home, b!.kickoff, b!.spread]).toEqual(['2026-09-13T17:00:00.000Z', 'LAR', '2026-12-25T01:15:00.000Z', null])
   })
 })

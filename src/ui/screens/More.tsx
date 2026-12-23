@@ -2,6 +2,7 @@ import { unmatched } from '../../core/players.ts'
 import type { Format, League, Stance } from '../../core/types.ts'
 import { ago, FORMAT_LABEL, STANCE_LABEL } from '../format.ts'
 import { Button, Card, Fold, Notice } from '../parts.tsx'
+import { EMPTY } from '../../data/load.ts'
 import type { AppState } from '../useApp.ts'
 
 export function More({ app }: { app: AppState }) {
@@ -50,6 +51,9 @@ function Sources({ app }: { app: AppState }) {
   const { nfl, league, trending } = app
   const live = [
     { name: 'Sleeper league', detail: 'Rosters, settings, matchup, picks', state: league },
+    { name: 'Sleeper projections', detail: `Week ${league.data?.week ?? ''}, supplied by RotoWire`, state: (league.data && app.projections[league.data.week]) || EMPTY },
+    ...Object.entries(app.fantasyCalc).slice(0, 1).map(([, state]) => ({ name: 'FantasyCalc', detail: 'Trade values from real trades', state })),
+    ...(app.dynastyDealer.data || app.dynastyDealer.error ? [{ name: 'Dynasty Dealer', detail: 'Superflex dynasty trade values', state: app.dynastyDealer }] : []),
     { name: 'Sleeper adds', detail: 'Most added in 24 hours', state: trending },
   ]
   return (

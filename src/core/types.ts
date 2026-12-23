@@ -10,6 +10,7 @@ export interface Player {
   positions: string[]
   team: string | null
   age: number | null
+  birthDate: string | null
   yearsExp: number | null
   injury: string | null
   injuryPart: string | null
@@ -19,6 +20,9 @@ export interface Player {
   depthOrder: number | null
   /** nflverse ID. Null means stats can't be joined to this player. */
   gsisId: string | null
+  /** Overall NFL draft pick. Null means undrafted or unknown. */
+  draftPick: number | null
+  contract: { signed: number; years: number; perYear: number } | null
 }
 
 export type Slot = { code: string; label: string; eligible: string[] | null }

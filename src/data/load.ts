@@ -17,6 +17,15 @@ export const message = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** Like loadSaved, but leaves a saved copy alone until it reaches `maxAge`. */
+export async function loadAged<T>(
+  store: Store, key: string, maxAge: number, fetcher: () => Promise<T>, emit: (state: Loaded<T>) => void,
+): Promise<void> {
+  const saved = await store.get<T>(key).catch(() => null)
+  if (saved && Date.now() - saved.savedAt < maxAge) emit({ data: saved.value, savedAt: saved.savedAt, error: null, loading: false })
+  else await loadSaved(store, key, fetcher, emit)
+}
+
 /** Shows the saved copy at once, then replaces it with a fresh one. A failed refresh keeps the saved copy. */
 export async function loadSaved<T>(
   store: Store, key: string, fetcher: (saved: Saved<T> | null) => Promise<T>, emit: (state: Loaded<T>) => void,

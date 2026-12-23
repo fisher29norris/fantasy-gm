@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { ago, FORMAT_LABEL } from './format.ts'
-import { Button, Notice } from './parts.tsx'
+import { Button, Notice, OpenPlayer } from './parts.tsx'
 import { Home } from './screens/Home.tsx'
 import { LeagueScreen } from './screens/League.tsx'
 import { More } from './screens/More.tsx'
 import { Players } from './screens/Players.tsx'
 import { SignIn } from './screens/SignIn.tsx'
 import { TeamScreen } from './screens/Team.tsx'
+import { PlayerSheet } from './PlayerSheet.tsx'
 import { useApp, type AppState } from './useApp.ts'
+import { useNumbers } from './useNumbers.ts'
 
 const TABS = [
   { id: 'home', label: 'Home', icon: 'M3 9.5 10 4l7 5.5V17h-4.5v-4.5h-5V17H3z' },
@@ -24,7 +26,9 @@ const STALE_NFL = 36 * 3_600_000
 
 export function App() {
   const app = useApp()
+  const numbers = useNumbers(app)
   const [tab, setTab] = useState<Tab>(readTab)
+  const [playerId, setPlayerId] = useState<string | null>(null)
   useEffect(() => {
     const onHash = () => { setTab(readTab()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', onHash)
@@ -34,14 +38,15 @@ export function App() {
   if (!app.prefs.user) return <SignIn signIn={app.signIn} />
 
   return (
-    <div className="min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8 lg:pl-52">
+    <OpenPlayer value={setPlayerId}>
+    <div className="min-h-[calc(100dvh-8rem)] pb-6 lg:pl-52">
       <Header app={app} />
       <main className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-3 px-4 pt-3">
         <Freshness app={app} />
-        {tab === 'home' && <Home app={app} />}
-        {tab === 'team' && <TeamScreen app={app} />}
+        {tab === 'home' && <Home app={app} numbers={numbers} />}
+        {tab === 'team' && <TeamScreen app={app} numbers={numbers} />}
         {tab === 'league' && <LeagueScreen app={app} />}
-        {tab === 'players' && <Players app={app} />}
+        {tab === 'players' && <Players app={app} numbers={numbers} />}
         {tab === 'more' && <More app={app} />}
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-t-0 lg:border-r lg:pt-4">
@@ -57,7 +62,9 @@ export function App() {
           ))}
         </ul>
       </nav>
+      {playerId && <PlayerSheet id={playerId} app={app} numbers={numbers} onClose={() => setPlayerId(null)} />}
     </div>
+    </OpenPlayer>
   )
 }
 

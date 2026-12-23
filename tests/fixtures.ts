@@ -2,8 +2,9 @@ import type { Player } from '../src/core/types.ts'
 import type { RawLeague, RawRoster, RawState } from '../src/platforms/sleeper/index.ts'
 
 export const player = (id: string, change: Partial<Player> = {}): Player => ({
-  id, name: `Player ${id}`, positions: ['WR'], team: 'KC', age: 25, yearsExp: 3, injury: null, injuryPart: null,
-  searchRank: 100, depthPosition: null, depthOrder: null, gsisId: '00-0000001', ...change,
+  id, name: `Player ${id}`, positions: ['WR'], team: 'KC', age: 25, birthDate: '2001-06-01', yearsExp: 3, injury: null, injuryPart: null,
+  searchRank: 100, depthPosition: null, depthOrder: null, gsisId: '00-0000001',
+  draftPick: null, contract: null, ...change,
 })
 
 export const rawLeague = (change: Partial<RawLeague> = {}): RawLeague => ({

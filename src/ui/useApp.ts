@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PlayerIndex } from '../core/players.ts'
 import type { Format, League, LeagueSummary } from '../core/types.ts'
-import { EMPTY, loadSaved, type Loaded } from '../data/load.ts'
+import { EMPTY, loadAged, loadSaved, type Loaded } from '../data/load.ts'
 import { fetchNfl, type NflData } from '../data/nfl.ts'
 import { NO_PREFS, readPrefs, writePrefs, type LeaguePrefs, type Prefs } from '../data/prefs.ts'
 import { createStore } from '../data/store.ts'
+import { fantasyCalcParts, fetchDynastyDealer, fetchFantasyCalc, formatKey, type FcFormat, type MarketValues } from '../sources/market.ts'
+import { fetchProjections, type WeekProjections } from '../sources/projections.ts'
 import { createSleeper } from '../platforms/sleeper/index.ts'
 
 const platform = createSleeper()
 const store = createStore()
 const REFRESH_AFTER = 5 * 60_000
+const HOUR = 3_600_000
+
+/** This week's projections move with the news. Later weeks change slowly and each download is large. */
+const projectionAge = (weeksAhead: number) => (weeksAhead === 0 ? HOUR / 2 : weeksAhead < 3 ? 12 * HOUR : 72 * HOUR)
 
 export function useApp() {
   const [prefs, setPrefs] = useState<Prefs>(readPrefs)
@@ -17,6 +23,9 @@ export function useApp() {
   const [summaries, setSummaries] = useState<Loaded<LeagueSummary[]>>(EMPTY)
   const [leagues, setLeagues] = useState<Record<string, Loaded<League>>>({})
   const [trending, setTrending] = useState<Loaded<Map<string, number>>>(EMPTY)
+  const [projections, setProjections] = useState<Record<number, Loaded<WeekProjections>>>({})
+  const [fantasyCalc, setFantasyCalc] = useState<Record<string, Loaded<MarketValues>>>({})
+  const [dynastyDealer, setDynastyDealer] = useState<Loaded<MarketValues>>(EMPTY)
   const [refreshing, setRefreshing] = useState(false)
   const lastRun = useRef(0)
   const generation = useRef(0)
@@ -31,6 +40,9 @@ export function useApp() {
 
   const userId = prefs.user?.id ?? null
 
+  const formats = useRef(prefs.leagues)
+  formats.current = prefs.leagues
+
   const refresh = useCallback(async () => {
     if (!userId) return
     const run = ++generation.current
@@ -38,8 +50,31 @@ export function useApp() {
     setRefreshing(true)
     // A slow response from an earlier refresh must not overwrite a newer one.
     const live = <T,>(set: (s: Loaded<T>) => void) => (s: Loaded<T>) => { if (run === generation.current) set(s) }
+    const once = new Set<string>()
+    const extras: Promise<void>[] = []
+    const queue = (key: string, job: () => Promise<void>) => { if (!once.has(key)) { once.add(key); extras.push(job()) } }
+    /** Values and projections depend on league settings, so they load as soon as any copy of the league is known. */
+    const loadNumbers = (l: League) => {
+      const dynasty = (formats.current[l.id]?.format ?? l.settings.detectedFormat) !== 'redraft'
+      for (const { format } of fantasyCalcParts(l.settings, dynasty).parts) queue(formatKey(format), () => loadFormat(format))
+      if (dynasty && l.settings.superflex) queue('dd', () => loadAged(store, 'dynasty-dealer', 24 * HOUR, fetchDynastyDealer, live(setDynastyDealer)))
+      if (l.phase === 'offseason') return
+      queue(`weeks-${l.season}`, async () => {
+        // One at a time, nearest first: this week matters most and each file is sizable on cellular.
+        for (let w = l.week; w <= (l.settings.playoffWeeks?.at(-1) ?? 17); w++) {
+          await loadAged(store, `projections:${l.season}:${w}`, projectionAge(w - l.week), () => fetchProjections(l.season, w),
+            live((s) => setProjections((all) => ({ ...all, [w]: s }))))
+        }
+      })
+    }
+    // FantasyCalc updates every three hours and asks for no more than that.
+    const loadFormat = (f: FcFormat) => loadAged(store, `fantasycalc:${formatKey(f)}`, 6 * HOUR, () => fetchFantasyCalc(f),
+      live((s) => setFantasyCalc((all) => ({ ...all, [formatKey(f)]: s }))))
     const loadLeague = (id: string) =>
-      loadSaved<League>(store, `league:${id}`, () => platform.league(id, userId), live((s) => setLeagues((all) => ({ ...all, [id]: s }))))
+      loadSaved<League>(store, `league:${id}`, () => platform.league(id, userId), live((s) => {
+        setLeagues((all) => ({ ...all, [id]: s }))
+        if (s.data) loadNumbers(s.data)
+      }))
     const started = new Set<string>()
     const loadLeagues = async () => {
       const jobs: Promise<void>[] = []
@@ -54,6 +89,7 @@ export function useApp() {
       loadSaved(store, 'trending', () => platform.trendingAdds(), live(setTrending)),
       loadLeagues(),
     ])
+    await Promise.all(extras)
     if (run === generation.current) setRefreshing(false)
   }, [userId])
 
@@ -78,7 +114,7 @@ export function useApp() {
   const formatOf = (l: League): Format | null => prefs.leagues[l.id]?.format ?? l.settings.detectedFormat
 
   return {
-    prefs, nfl, players, summaries, leagues, leagueId, league, trending, refreshing, refresh, formatOf,
+    prefs, nfl, players, summaries, leagues, leagueId, league, trending, projections, fantasyCalc, dynastyDealer, refreshing, refresh, formatOf,
     signIn: async (username: string) => {
       const user = await platform.findUser(username)
       if (user) save(() => ({ ...NO_PREFS, user }))
