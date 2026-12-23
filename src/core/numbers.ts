@@ -69,7 +69,7 @@ export function leagueNumbers(input: NumbersInput): LeagueNumbers {
   const finalWeek = settings.playoffWeeks?.at(-1) ?? 17
   const inSeason = league.phase !== 'offseason' && week <= finalWeek
   const weeks = inSeason ? Array.from({ length: finalWeek - week + 1 }, (_, i) => week + i) : []
-  const projector = new Projector(season, outside, settings.scoring, week)
+  const projector = new Projector(season, outside, settings.scoring, week, input.players.values())
   const usable = usablePositions(league)
   const rostered = rosteredIds(league)
   const pool = [...input.players.values()].filter((p) => rostered.has(p.id) || (p.team && p.positions.some((x) => usable.has(x))))

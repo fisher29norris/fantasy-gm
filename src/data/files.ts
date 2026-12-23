@@ -27,4 +27,8 @@ export interface SeasonFile {
   base: Record<string, number[]>
   /** By position-team-week: [yards factor, touchdown factor] from opponent and betting lines. */
   matchups: Record<string, [number, number]>
+  /** By nflverse ID: usual workload and what teammates did alongside, from `packWork`. Missing in copies saved before it existed. */
+  work?: Record<string, number[]>
+  /** nflverse IDs on a practice squad, who aren't counted as available teammates. */
+  practice?: string[]
 }

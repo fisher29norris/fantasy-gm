@@ -141,7 +141,7 @@ describe('values', () => {
     expect(replacementLevels(oneQb, qbs).QB).toBe(16)
   })
   it('counts only future fantasy weeks, with playoffs weighted up', () => {
-    const p = (week: number, points: number) => ({ week, points, status: 'playing' as const, outside: null, own: null, spread: null, opponent: null, home: false, kickoff: null })
+    const p = (week: number, points: number) => ({ week, points, status: 'playing' as const, outside: null, own: null, teammates: 0, spread: null, opponent: null, home: false, kickoff: null })
     expect(restOfSeasonValue([p(14, 15), p(15, 15), p(16, 5)], 10, [15, 16])).toBe(12.5)
   })
   it('ages running backs faster than receivers and rewards youth', () => {

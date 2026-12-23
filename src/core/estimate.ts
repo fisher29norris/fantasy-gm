@@ -65,14 +65,25 @@ export function norms(games: GameLine[]): Norms {
   }
 }
 
+/** Recent games, newest first, with how much each one counts. */
+export function weigh<G extends GameLine>(history: G[], season: number, p: Params = PARAMS): { g: G; w: number }[] {
+  return [...history].sort((a, b) => b.season - a.season || b.week - a.week).slice(0, 24)
+    .map((g, i) => ({ g, w: 0.5 ** (i / p.halfLife) * (g.season < season ? p.lastSeason : 1) }))
+}
+
+/** Expected attempts, carries and targets, blended with `priorGames` typical games. */
+export function usualVolume(weighted: { g: GameLine; w: number }[], n: Norms, priorGames: number): Record<Volume, number> {
+  const total = sum(weighted, (x) => x.w)
+  return Object.fromEntries(VOLUMES.map((v) =>
+    [v, (sum(weighted, (x) => x.w * x.g[v]) + priorGames * n.volume[v]) / (total + priorGames)])) as Record<Volume, number>
+}
+
 /** Expected stats for an average game, from games already played. */
 export function baseLine(history: GameLine[], n: Norms, season: number, p: Params = PARAMS): StatLine | null {
   if (history.length === 0) return null
-  const recent = [...history].sort((a, b) => b.season - a.season || b.week - a.week).slice(0, 24)
-  const weighted = recent.map((g, i) => ({ g, w: 0.5 ** (i / p.halfLife) * (g.season < season ? p.lastSeason : 1) }))
-  const total = sum(weighted, (x) => x.w)
-  const volume = Object.fromEntries(VOLUMES.map((v) =>
-    [v, (sum(weighted, (x) => x.w * x.g[v]) + p.priorGames * n.volume[v]) / (total + p.priorGames)])) as Record<Volume, number>
+  const weighted = weigh(history, season, p)
+  const recent = weighted.map((x) => x.g)
+  const volume = usualVolume(weighted, n, p.priorGames)
   const line: StatLine = {}
   for (const [key, [v, prior]] of Object.entries(RATES) as [RateKey, readonly [Volume, number]][]) {
     const rate = (sum(recent, (g) => g.stats[key] ?? 0) + prior * n.rates[key]) / (sum(recent, (g) => g[v]) + prior)
