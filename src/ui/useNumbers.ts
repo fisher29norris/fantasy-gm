@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { planLineup, type LineupPlan } from '../core/advice.ts'
 import { combineMarkets, leagueNumbers, type LeagueNumbers, type Market } from '../core/numbers.ts'
 import { buildTradeContext, type TradeContext } from '../core/trade/context.ts'
+import { valueRanks, type ValueRanks } from '../core/ranks.ts'
 import type { Format, Stance, Team } from '../core/types.ts'
 import { fantasyCalcParts, formatKey, mix } from '../sources/market.ts'
 import type { AppState } from './useApp.ts'
@@ -13,6 +14,7 @@ export interface NumbersState {
   format: Format | null
   stance: Stance | undefined
   market: Market | null
+  ranks: ValueRanks | null
   /** Everything trade advice needs. Null until values and projections load. */
   trade: TradeContext | null
   /** How FantasyCalc's formats were adapted to this league, if they were. */
@@ -56,6 +58,7 @@ export function useNumbers(app: AppState): NumbersState {
     return leagueNumbers({ league, format, stance, players: app.players, season, outside, market: market?.data ?? null })
   }, [league, format, stance, season, app.players, app.projections, market?.data, week])
 
+  const ranks = useMemo(() => (numbers ? valueRanks(numbers.players.values()) : null), [numbers])
   const counts = league ? app.tradeCounts[league.id] : undefined
   const trade = useMemo(() => {
     if (!league || !format || !numbers || !market?.data) return null
@@ -66,7 +69,7 @@ export function useNumbers(app: AppState): NumbersState {
   const plan = useMemo(() => (league && numbers && me ? planLineup(league, numbers, me, now) : null), [league, numbers, me, now])
   return {
     league: numbers, plan, me, format, stance,
-    market: market?.data ?? null, trade, marketNote: market?.adjusted ?? null, marketSavedAt: market?.savedAt ?? null, marketError: market?.error ?? null,
+    market: market?.data ?? null, ranks, trade, marketNote: market?.adjusted ?? null, marketSavedAt: market?.savedAt ?? null, marketError: market?.error ?? null,
     projections: { savedAt: week?.savedAt ?? null, updatedAt: week?.data?.updatedAt ?? null, error: week?.error ?? null, loading: week?.loading ?? true },
   }
 }

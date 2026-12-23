@@ -1,7 +1,7 @@
 import { startLabel, statusText } from '../../core/advice.ts'
 import type { League } from '../../core/types.ts'
 import { ago, pts } from '../format.ts'
-import { Card, ClaimLine, Fold, Notice, PlayerRow, RecommendationCard } from '../parts.tsx'
+import { Amount, Card, ClaimLine, Heading, Fold, Notice, PlayerRow, RecommendationCard } from '../parts.tsx'
 import type { NumbersState } from '../useNumbers.ts'
 
 const percent = (n: number) => (n > 0.99 ? 'over 99%' : n < 0.01 ? 'under 1%' : `${Math.round(n * 100)}%`)
@@ -10,7 +10,7 @@ const percent = (n: number) => (n > 0.99 ? 'over 99%' : n < 0.01 ? 'under 1%' : 
 export function LineupMove({ league, numbers }: { league: League; numbers: NumbersState }) {
   const { plan } = numbers
   if (!plan) return null
-  if (plan.recommendation) return <RecommendationCard title={`Week ${league.week} lineup`} rec={plan.recommendation} />
+  if (plan.recommendation) return <RecommendationCard title={`Week ${league.week} advice`} rec={plan.recommendation} />
   if (plan.slots.every((s) => s.locked)) return null
   return (
     <Card title="Leave your lineup alone">
@@ -32,6 +32,9 @@ export function Lineup({ league, numbers }: { league: League; numbers: NumbersSt
   const { forecast } = plan
   return (
     <>
+      <Heading title={`Week ${league.week} lineup`} help={['projection', 'winChance', 'startType', 'lowHigh', 'confidence']}>
+        The best lineup you can start, with the points each player should score.
+      </Heading>
       {projections.error && <Notice>Sleeper projections couldn't refresh. {projections.error} {projections.savedAt ? `Using the copy saved ${ago(projections.savedAt)}.` : "These numbers use only the app's own estimate, which doesn't know about late injury news."}</Notice>}
       <LineupMove league={league} numbers={numbers} />
       {plan.activate.map(({ player, gain }) => (
@@ -48,19 +51,19 @@ export function Lineup({ league, numbers }: { league: League; numbers: NumbersSt
           </div>
         </Card>
       )}
-      <Card title="Recommended lineup" aside={`${pts(plan.points)} projected`}>
+      <Card title="Recommended lineup" aside={`${pts(plan.points)} points`}>
         <ul>
           {plan.slots.map((s, i) => {
             const n = s.id ? all.players.get(s.id) : undefined
             const label = n && startLabel(n)
             return (
               <PlayerRow key={i} id={s.id} player={n?.player} slot={s.label} tag={[s.locked ? 'Locked' : null, label].filter(Boolean).join(' · ') || undefined}
-                right={n && <><b>{pts(n.week.points)}</b>{plan.start.includes(n) && <div className="font-semibold text-accent">Move in</div>}</>} />
+                right={n && <><Amount value={pts(n.week.points)} unit="points" />{plan.start.includes(n) && <div className="font-semibold text-accent">Move in</div>}</>} />
             )
           })}
         </ul>
         {plan.sit.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold text-dim">Move out</h3>
-          <ul>{plan.sit.map((n) => <PlayerRow key={n.player.id} id={n.player.id} player={n.player} tag={n.week.status === 'playing' ? undefined : statusText(n)} right={<b>{pts(n.week.points)}</b>} />)}</ul></div>}
+          <ul>{plan.sit.map((n) => <PlayerRow key={n.player.id} id={n.player.id} player={n.player} tag={n.week.status === 'playing' ? undefined : statusText(n)} right={<Amount value={pts(n.week.points)} unit="points" />} />)}</ul></div>}
       </Card>
       {plan.closeCalls.length > 0 && <h2 className="mt-2 text-lg font-semibold">Close calls</h2>}
       {plan.closeCalls.map((c) => (

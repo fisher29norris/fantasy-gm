@@ -2,7 +2,7 @@ import { futurePicks } from '../../core/picks.ts'
 import { standings } from '../../core/standings.ts'
 import type { League } from '../../core/types.ts'
 import { pts, record, teamLabel } from '../format.ts'
-import { Card, Fold } from '../parts.tsx'
+import { Card, Fold, Heading } from '../parts.tsx'
 import type { AppState } from '../useApp.ts'
 import { PickList } from './Home.tsx'
 import { Loading } from './Loading.tsx'
@@ -14,10 +14,7 @@ export function LeagueScreen({ app }: { app: AppState }) {
   const picks = futurePicks(league, app.formatOf(league) === 'dynasty')
   return (
     <>
-      <div>
-        <h2 className="text-lg font-semibold">Standings and rosters</h2>
-        <p className="text-sm text-dim">Ordered by record, then points for. Tap a team to see its players{picks ? ' and picks' : ''}.</p>
-      </div>
+      <Heading title="Standings">Each team's record, with total points scored this season below it. Tap a team to see its players{picks ? ' and picks' : ''}. League rules are at the bottom.</Heading>
       {standings(league.teams).map(({ rank, team }) => (
         <Fold key={team.rosterId}
           title={<span className="flex min-w-0 gap-3">
@@ -27,7 +24,7 @@ export function LeagueScreen({ app }: { app: AppState }) {
               {team.teamName && <span className="block truncate text-sm font-normal text-dim">{team.manager}</span>}
             </span>
           </span>}
-          aside={<span className="block text-right tabular-nums"><b className="block text-ink">{record(team)}</b>{pts(team.pointsFor)}</span>}>
+          aside={<span className="block text-right tabular-nums"><b className="block text-ink">{record(team)}</b><span className="text-xs">{pts(team.pointsFor)} pts</span></span>}>
           <Roster league={league} team={team} players={app.players} plain />
           {picks && <><h3 className="mb-2 text-sm font-semibold text-dim">Future picks</h3><PickList league={league} picks={picks.get(team.rosterId) ?? []} /></>}
         </Fold>
@@ -46,7 +43,7 @@ function Settings({ league }: { league: League }) {
     ['Teams', String(s.teamCount)],
     ['Starters', slots],
     ['Bench, IR, taxi', `${s.bench}, ${s.ir}, ${s.taxi}`],
-    ['Waivers', w.type === 'faab' ? `FAAB, $${w.budget ?? '?'} budget, $${w.minBid ?? '?'} minimum bid` : { rolling: 'Rolling priority', 'reverse-standings': 'Reverse standings', unknown: 'Could not be read' }[w.type]],
+    ['Waivers', w.type === 'faab' ? `FAAB, $${w.budget ?? '?'} budget, ${w.minBid === null ? 'minimum bid not given' : `$${w.minBid} minimum bid`}` : { rolling: 'Rolling priority', 'reverse-standings': 'Reverse standings', unknown: 'Could not be read' }[w.type]],
     ['Trade deadline', s.tradeDeadlineWeek === undefined ? 'Could not be read' : s.tradeDeadlineWeek === null ? 'None' : `Week ${s.tradeDeadlineWeek}${league.phase !== 'preseason' && league.week > s.tradeDeadlineWeek ? ', passed' : ''}`],
     ['Playoffs', weeks ? `${s.playoffTeams} teams, weeks ${weeks[0]} to ${weeks.at(-1)}` : 'Could not be read'],
   ]

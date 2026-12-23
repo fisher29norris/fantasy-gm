@@ -1,14 +1,21 @@
 import { unmatched } from '../../core/players.ts'
 import type { Format, League, Stance } from '../../core/types.ts'
 import { ago, FORMAT_LABEL, STANCE_LABEL } from '../format.ts'
-import { Button, Card, Fold, Notice } from '../parts.tsx'
+import { GUIDE } from '../glossary.ts'
+import { useView } from '../nav.ts'
+import { Button, Card, Fold, LinkRow, Meanings, Notice } from '../parts.tsx'
 import { EMPTY } from '../../data/load.ts'
 import type { AppState } from '../useApp.ts'
 
+const VIEWS = [['main', 'More'], ['guide', 'Guide']] as const
+
 export function More({ app }: { app: AppState }) {
   const league = app.league.data
+  const [view] = useView('more', VIEWS)
+  if (view === 'guide') return <Guide />
   return (
     <>
+      <Card><ul><LinkRow href="#/more/guide" title="What the numbers mean" detail="Every number and label in plain words" /></ul></Card>
       {league && <LeagueChoices app={app} league={league} />}
       <Sources app={app} />
       <Unmatched app={app} />
@@ -17,6 +24,16 @@ export function More({ app }: { app: AppState }) {
         <Button quiet onClick={() => void app.signOut()}>Switch user</Button>
       </Card>
       <p className="text-sm text-dim">Add this app to your home screen from your browser's share menu.</p>
+    </>
+  )
+}
+
+function Guide() {
+  return (
+    <>
+      <a href="#/more" className="inline-flex min-h-11 items-center font-semibold text-accent">Back to More</a>
+      <h1 className="text-xl font-bold">What the numbers mean</h1>
+      {GUIDE.map((g) => <Card key={g.title} title={g.title}><Meanings terms={g.terms} /></Card>)}
     </>
   )
 }
@@ -36,7 +53,7 @@ function LeagueChoices({ app, league }: { app: AppState; league: League }) {
           </select>
         </label>
         <label className="grid gap-1.5 text-sm font-medium">
-          My stance
+          My goal this season
           <select className={field} value={prefs.stance ?? ''} onChange={(e) => app.setLeaguePrefs(league.id, { stance: (e.target.value || undefined) as Stance | undefined })}>
             <option value="">Not set</option>
             {Object.entries(STANCE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -57,7 +74,7 @@ function Sources({ app }: { app: AppState }) {
     { name: 'Sleeper adds', detail: 'Most added in 24 hours', state: trending },
   ]
   return (
-    <Card title="Data sources">
+    <Fold title="Data sources" aside="When each last updated">
       <ul className="grid gap-3">
         {live.map((s) => (
           <li key={s.name}><SourceLine name={s.name} time={s.state.savedAt ? ago(s.state.savedAt) : 'Not loaded'} detail={s.detail} />
@@ -68,7 +85,7 @@ function Sources({ app }: { app: AppState }) {
         ))}
         {nfl.error && <li className="text-sm text-bad">Player data refresh failed. {nfl.error}</li>}
       </ul>
-    </Card>
+    </Fold>
   )
 }
 
@@ -89,7 +106,7 @@ function Unmatched({ app }: { app: AppState }) {
   const missing = unmatched(loaded, app.players)
   const { players } = app.nfl.data.meta
   return (
-    <Fold title="Unmatched players" aside={missing.length} open={missing.length > 0}>
+    <Fold title="Unmatched players" aside={missing.length}>
       {loaded.length < summaries.length && <div className="mb-3"><Notice>Checked {loaded.length} of {summaries.length} leagues. The rest haven't loaded.</Notice></div>}
       {missing.length === 0 ? <p className="text-dim">Every rostered player in your leagues is matched.</p> : (
         <ul className="grid gap-2">{missing.map((m) => (

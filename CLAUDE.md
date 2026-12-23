@@ -23,6 +23,11 @@ Personal, single-user fantasy football GM. A static, installable web app with no
 - FantasyCalc: use only `/values/current`, no more than every three hours per format, only while the app has fewer than 1,000 users, and keep a visible link near the values and in `index.html`. Dynasty Dealer also needs a visible link.
 - Before changing a model, run `scripts/research/backtest.ts`, `calibrate.ts` and `check-scoring.ts`. Pass league IDs as arguments; never commit them. Tune on 2025 and earlier, and test on 2026. `improve.ts` holds the tests of teammates, usage data and blends; only teammates helped.
 
+## Wording
+- Every number on screen carries a unit or label, and every label is in `src/ui/glossary.ts` in plain words. Add an entry when adding a number, and put it in the screen's `Heading` help.
+- Say "extra points", not "points above replacement"; "trade value", not "market"; "goal", not "stance" (the code keeps `stance`).
+- Views have addresses such as `#/trades/calculator` (`nav.ts`), so Home can link to them.
+
 ## Rules
 - It must cost $0: no paid services, trials or anything needing a card.
 - This repository and site are public. Never commit league data, league names, usernames or secrets. Tests use made-up leagues.

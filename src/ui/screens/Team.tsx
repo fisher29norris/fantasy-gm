@@ -1,8 +1,8 @@
 import { futurePicks } from '../../core/picks.ts'
 import type { PlayerIndex } from '../../core/players.ts'
 import type { League, Player, Team } from '../../core/types.ts'
-import { useState } from 'react'
-import { Card, PlayerRow, Segments } from '../parts.tsx'
+import { useView } from '../nav.ts'
+import { Card, Heading, PlayerRow, Segments } from '../parts.tsx'
 import type { NumbersState } from '../useNumbers.ts'
 import { Lineup } from './Lineup.tsx'
 import { Values } from './Values.tsx'
@@ -10,10 +10,10 @@ import type { AppState } from '../useApp.ts'
 import { PickList } from './Home.tsx'
 import { Loading } from './Loading.tsx'
 
-const VIEWS = [['lineup', 'Lineup'], ['values', 'Values'], ['roster', 'Roster']] as const
+const VIEWS = [['lineup', 'Lineup'], ['values', 'Trade value'], ['roster', 'Roster']] as const
 
 export function TeamScreen({ app, numbers }: { app: AppState; numbers: NumbersState }) {
-  const [view, setView] = useState<(typeof VIEWS)[number][0]>('lineup')
+  const [view, setView] = useView('team', VIEWS)
   const league = app.league.data
   if (!league) return <Loading app={app} />
   const me = league.teams.find((t) => t.rosterId === league.myRosterId)
@@ -24,6 +24,7 @@ export function TeamScreen({ app, numbers }: { app: AppState; numbers: NumbersSt
       <Segments label="View" options={VIEWS} value={view} onChange={setView} />
       {view === 'lineup' && <Lineup league={league} numbers={numbers} />}
       {view === 'values' && <Values numbers={numbers} />}
+      {view === 'roster' && <Heading title="Your roster">Everyone on your team. Tap a player for projections and value.</Heading>}
       {view === 'roster' && <Roster league={league} team={me} players={app.players} />}
       {view === 'roster' && picks && <Card title="Future picks"><PickList league={league} picks={picks} /></Card>}
     </>

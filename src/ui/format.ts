@@ -22,3 +22,6 @@ export const compact = (n: number) => new Intl.NumberFormat('en-US', { notation:
 
 export const FORMAT_LABEL = { redraft: 'Redraft', keeper: 'Keeper', dynasty: 'Dynasty' } as const
 export const STANCE_LABEL = { 'win-now': 'Win now', contending: 'Contending', rebuilding: 'Rebuilding' } as const
+
+/** The app's view of a player's trade value, in words. */
+export const OPINION = { more: 'Worth more', less: 'Worth less', same: 'About right', backup: 'Backup level' } as const

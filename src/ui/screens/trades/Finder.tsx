@@ -13,7 +13,7 @@ export function Finder({ ctx, onOpen }: { ctx: TradeContext; onOpen: (t: Transfe
   if (ideas.length === 0) return <Card title="No good trades right now"><p className="text-dim">Nothing helps you, meets a need for the other team and stays near market value. Standing pat is the better move.</p></Card>
   return (
     <>
-      <p className="text-sm text-dim">{ideas.length} {ideas.length === 1 ? 'idea' : 'ideas'}, best first. Each helps your team, meets a need for theirs and stays near market value.</p>
+      <p className="text-sm text-dim">{ideas.length} {ideas.length === 1 ? 'idea' : 'ideas'}, best first.</p>
       {ideas.map((idea) => <Idea key={`${idea.partner}:${idea.gets.join()}`} ctx={ctx} idea={idea} onOpen={onOpen} />)}
       {(ctx.leagueTrades ?? 0) < 8 && <p className="text-sm text-dim">This league has too few trades this season to learn from, so chances of acceptance use rosters and values alone.</p>}
     </>
@@ -41,8 +41,8 @@ function Idea({ ctx, idea, onOpen }: { ctx: TradeContext; idea: TradeIdea; onOpe
         <Side title="You send" total={sum(offer.gives)}>{offer.gives.map((k) => <li key={k}><AssetRow asset={ctx.assets[k]!} /></li>)}</Side>
         <Side title="You get" total={sum(offer.gets)}>{offer.gets.map((k) => <li key={k}><AssetRow asset={ctx.assets[k]!} /></li>)}</Side>
         <dl className="grid grid-cols-3 gap-2">
-          <Stat label="Your lineup" value={signed(offer.me.lineup)} />
-          <Stat label="Their lineup" value={signed(offer.them.lineup)} />
+          <Stat label="Your lineup" value={`${signed(offer.me.lineup)} pts/wk`} />
+          <Stat label="Their lineup" value={`${signed(offer.them.lineup)} pts/wk`} />
           <Stat label="They say yes" value={offer.likelihood} />
         </dl>
       </div>
@@ -69,7 +69,7 @@ function Idea({ ctx, idea, onOpen }: { ctx: TradeContext; idea: TradeIdea; onOpe
 }
 
 const Side = ({ title, total, children }: { title: string; total: string; children: React.ReactNode }) => (
-  <div><h3 className="flex justify-between text-sm font-semibold text-dim"><span>{title}</span><span className="tabular-nums">{total} market</span></h3><ul>{children}</ul></div>
+  <div><h3 className="flex justify-between text-sm font-semibold text-dim"><span>{title}</span><span className="tabular-nums">Trade value {total}</span></h3><ul>{children}</ul></div>
 )
 const Stat = ({ label, value }: { label: string; value: string }) => <div><dt className="text-sm text-dim">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
 const Reasons = ({ title, list }: { title: string; list: string[] }) => <div><h3 className="font-semibold">{title}</h3><ul className="list-disc pl-5">{list.map((x) => <li key={x}>{x}</li>)}</ul></div>

@@ -9,14 +9,13 @@ export function Teams({ ctx }: { ctx: TradeContext }) {
   const redraft = ctx.format === 'redraft'
   return (
     <>
-      <p className="text-sm text-dim">Ranked by the best lineup each team can start in a normal week, using projections. Strong and weak compare teams in this league.</p>
       {[...ctx.teams].sort((a, b) => a.strengthRank - b.strengthRank).map((t) => (
         <Fold key={t.rosterId} title={<span className="block truncate">{t.strengthRank}. {t.name}{t.rosterId === ctx.me && ' (you)'}</span>} aside={redraft ? `${t.strength.toFixed(0)} points` : OUTLOOK[t.outlook]}>
           <ul className="flex flex-wrap gap-1.5">
             {Object.entries(t.grades).map(([pos, g]) => <li key={pos} className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${TONE[g]}`}>{pos} {g}</li>)}
           </ul>
           <p className="mt-3 text-sm text-dim">
-            Best lineup {t.strength.toFixed(1)} points. {redraft ? 'Roster' : 'Players and picks'} rank {t.assetRank} of {ctx.teams.length} by market value.
+            Best healthy lineup: about {t.strength.toFixed(0)} points a week. {redraft ? 'Roster' : 'Players and picks'} rank {t.assetRank} of {ctx.teams.length} by trade value.
             {t.trades !== null && ` ${t.trades === 0 ? 'No' : t.trades} ${t.trades === 1 ? 'trade' : 'trades'} this season.`}
             {!redraft && t.rosterId !== ctx.me && ' The contending or rebuilding label is the app’s read of their roster and record.'}
           </p>

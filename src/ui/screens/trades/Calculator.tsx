@@ -35,7 +35,7 @@ export function Calculator({ ctx, transfers, setTransfers, source }: { ctx: Trad
       {teams.map((id) => {
         const sends = transfers.filter((t) => t.from === id)
         return (
-          <Card key={id} title={id === ctx.me ? 'You send' : `${name(id)} sends`} aside={sends.length ? whole(sends.reduce((a, t) => a + (ctx.assets[t.key]!.market ?? 0), 0)) : undefined}>
+          <Card key={id} title={id === ctx.me ? 'You send' : `${name(id)} sends`} aside={sends.length ? `Trade value ${whole(sends.reduce((a, t) => a + (ctx.assets[t.key]!.market ?? 0), 0))}` : undefined}>
             <ul>
               {sends.map((t) => (
                 <li key={t.key} className="border-b border-line last:border-0">
@@ -89,11 +89,11 @@ function Result({ ctx, result, source, name, onCounter }: { ctx: TradeContext; r
         </div>
       )}
       <ul className="mt-3 grid gap-2 text-[0.9375rem]">
-        <ClaimLine claim={{ kind: 'Fact', text: `Market value: you send ${total(me.gives)} and get ${total(me.gets)}. ${source}.` }} />
+        <ClaimLine claim={{ kind: 'Fact', text: `Trade value: you send ${total(me.gives)} and get ${total(me.gets)}. ${source}.` }} />
         <ClaimLine claim={{ kind: 'Opinion', text: `${winner ? `${name(winner.rosterId)} ${winner.rosterId === ctx.me ? 'win' : 'wins'} by about ${Math.round(winner.margin * 100)}%` : "It's close to even"} once the best single piece gets a premium.` }} />
-        <ClaimLine claim={{ kind: 'Projection', text: `Your starting lineup changes by ${signed(me.lineup)} points in a normal week.` }} />
-        <ClaimLine claim={{ kind: 'Projection', text: `Your useful bench points change by ${signed(me.depth)}.` }} />
-        <ClaimLine claim={{ kind: 'Opinion', text: `By the app's values you ${me.getsValue >= me.givesValue ? 'gain' : 'lose'} ${whole(Math.abs(me.getsValue - me.givesValue))} overall.` }} />
+        <ClaimLine claim={{ kind: 'Projection', text: `Your starting lineup scores ${signed(me.lineup)} points a week when healthy.` }} />
+        <ClaimLine claim={{ kind: 'Projection', text: `Your bench gets ${Math.abs(me.depth) < 0.5 ? 'about the same' : me.depth > 0 ? 'deeper' : 'thinner'} (${signed(me.depth)} extra points a week from backups worth starting).` }} />
+        <ClaimLine claim={{ kind: 'Opinion', text: `By the app's values you ${me.getsValue >= me.givesValue ? 'gain' : 'lose'} ${whole(Math.abs(me.getsValue - me.givesValue))} in trade value.` }} />
       </ul>
       <div className="mt-3 grid gap-2 text-[0.9375rem]">
         <p><b>Upside.</b> {result.upside}</p>

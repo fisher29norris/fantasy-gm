@@ -3,13 +3,18 @@ import { lineupIssues } from '../../core/lineup.ts'
 import { standings } from '../../core/standings.ts'
 import type { League, MatchupSide } from '../../core/types.ts'
 import { ago, ordinal, pts, record, STANCE_LABEL, teamLabel, teamOf } from '../format.ts'
-import { Card, Fold, PlayerRow } from '../parts.tsx'
+import { useMemo } from 'react'
+import { buyLow, tagAssets } from '../../core/trade/tags.ts'
+import { tradeWindow } from '../../core/trade/context.ts'
+import type { Stance } from '../../core/types.ts'
+import { Card, Fold, LinkRow, PlayerRow } from '../parts.tsx'
 import type { AppState } from '../useApp.ts'
 import type { NumbersState } from '../useNumbers.ts'
-import { LineupMove } from './Lineup.tsx'
 import { Loading } from './Loading.tsx'
 
 export function Home({ app, numbers }: { app: AppState; numbers: NumbersState }) {
+  const { trade } = numbers
+  const counts = useMemo(() => trade && { sell: tagAssets(trade).filter((t) => t.tag === 'Sell high').length, buy: buyLow(trade).length }, [trade])
   const league = app.league.data
   if (!league) return <Loading app={app} />
   const me = league.teams.find((t) => t.rosterId === league.myRosterId)
@@ -23,7 +28,7 @@ export function Home({ app, numbers }: { app: AppState; numbers: NumbersState })
   return (
     <>
       <LineupCheck app={app} league={league} />
-      <LineupMove league={league} numbers={numbers} />
+      {format !== 'redraft' && !stance && <GoalPicker onPick={(s) => app.setLeaguePrefs(league.id, { stance: s })} />}
       {league.matchup ? <MatchupCard app={app} league={league} numbers={numbers} /> : (
         <Card title={league.phase === 'offseason' ? 'Offseason' : 'Matchup'}>
           <p className="text-dim">
@@ -33,15 +38,25 @@ export function Home({ app, numbers }: { app: AppState; numbers: NumbersState })
           </p>
         </Card>
       )}
+      <Card title="What to do next">
+        <ul>
+          <LineupRow league={league} numbers={numbers} />
+          <LinkRow href="#/trades" title="See trade ideas" detail={format && !tradeWindow(league, format).open ? 'Trades are closed right now, but you can plan' : 'Offers other managers might accept'} />
+          {counts && counts.sell > 0 && <LinkRow href="#/team/values" title={`${counts.sell} ${counts.sell === 1 ? 'player' : 'players'} to sell high`} detail="Others pay more than the app thinks they're worth" />}
+          {counts && counts.buy > 0 && <LinkRow href="#/trades/buy" title={`${counts.buy} ${counts.buy === 1 ? 'bargain' : 'bargains'} on other teams`} detail="Players who cost less than the app thinks they're worth" />}
+          <LinkRow href="#/players" title="Browse free agents" detail="Players no one in your league owns" />
+          <LinkRow href="#/more/guide" title="What the numbers mean" detail="Every number and label in plain words" />
+        </ul>
+      </Card>
       <Card title={`${ordinal(rank)} of ${league.teams.length}`} aside={<a className="inline-flex min-h-11 items-center font-semibold text-accent" href="#/league">Standings</a>}>
         <dl className="grid grid-cols-3 gap-2 tabular-nums">
           <Stat label="Record" value={record(me)} />
-          <Stat label="Points for" value={pts(me.pointsFor)} />
+          <Stat label="Points scored" value={pts(me.pointsFor)} />
           {league.settings.waivers.type === 'faab' && league.settings.waivers.budget !== null && me.faabUsed !== null
-            ? <Stat label="FAAB left" value={`$${league.settings.waivers.budget - me.faabUsed}`} />
+            ? <Stat label="Waiver budget" value={`$${league.settings.waivers.budget - me.faabUsed}`} />
             : <Stat label="Waiver spot" value={me.waiverPosition === null ? 'Unknown' : ordinal(me.waiverPosition)} />}
         </dl>
-        <p className="mt-3 text-sm text-dim">{stance ? `Stance: ${STANCE_LABEL[stance]}.` : <>No stance set. <a href="#/more" className="inline-flex min-h-11 items-center font-semibold text-accent">Choose one</a></>}</p>
+        {stance && <p className="mt-3 text-sm text-dim">Your goal: {STANCE_LABEL[stance].toLowerCase()}.</p>}
       </Card>
       <Fold title="Injuries on my team" aside={app.nfl.data ? injured.length : 'Not loaded'} open={injured.length > 0 && injured.length <= 6}>
         {injured.length ? <ul>{injured.map((p) => p && <PlayerRow key={p.id} id={p.id} player={p} tag={me.ir.includes(p.id) ? 'In IR slot' : undefined} />)}</ul>
@@ -54,6 +69,26 @@ export function Home({ app, numbers }: { app: AppState; numbers: NumbersState })
         </Fold>
       )}
     </>
+  )
+}
+
+function LineupRow({ league, numbers }: { league: League; numbers: NumbersState }) {
+  const { plan } = numbers
+  if (!plan) return null
+  const move = plan.recommendation?.move
+  return <LinkRow href="#/team/lineup" title={move ?? (plan.slots.some((s) => s.id === null) ? 'Fill your empty lineup slot' : 'Your lineup is set')}
+    detail={move ? `Adds about ${pts(plan.gain)} points in week ${league.week}` : `No change adds a full point in week ${league.week}`} />
+}
+
+/** The goal changes dynasty advice a lot, so ask here instead of hiding it in settings. */
+function GoalPicker({ onPick }: { onPick: (s: Stance) => void }) {
+  return (
+    <Card title="What's your goal in this league?">
+      <p className="mb-3 text-sm text-dim">It changes how the app values young players, picks and points now. You can change it under More.</p>
+      <div className="grid grid-cols-3 gap-2">
+        {(Object.entries(STANCE_LABEL) as [Stance, string][]).map(([id, label]) => <button key={id} type="button" onClick={() => onPick(id)} className="min-h-12 rounded-xl border border-line px-1 text-sm font-semibold text-accent">{label}</button>)}
+      </div>
+    </Card>
   )
 }
 
@@ -85,18 +120,23 @@ function MatchupCard({ app, league, numbers }: { app: AppState; league: League; 
   const forecast = numbers.plan?.forecast
   const { matchup } = league
   if (!matchup) return null
+  // Before kickoff the live score is 0 to 0, which says nothing, so show the forecast.
+  const started = matchup.mine.points > 0 || (matchup.opponent?.points ?? 0) > 0 || !forecast
   const opponent = matchup.opponent && teamOf(league, matchup.opponent.rosterId)
   const label = league.phase === 'playoffs' ? `Week ${matchup.week}, playoffs` : `Week ${matchup.week}`
   return (
     <Card title={label} aside={app.league.savedAt ? `Updated ${ago(app.league.savedAt)}` : undefined}>
       {matchup.opponent && opponent ? (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
-          <Score name="You" points={matchup.mine.points} />
-          <span className="pb-1 text-sm text-dim">vs</span>
-          <Score name={teamLabel(opponent)} points={matchup.opponent.points} right />
-        </div>
+        <>
+          <p className="mb-1 text-sm text-dim">{started ? 'Points scored so far' : 'Projected points'}</p>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+            <Score name="You" points={started ? matchup.mine.points : forecast.mine} />
+            <span className="pb-1 text-sm text-dim">vs</span>
+            <Score name={teamLabel(opponent)} points={started ? matchup.opponent.points : forecast.theirs} right />
+          </div>
+        </>
       ) : <p className="text-dim">No opponent this week.</p>}
-      {forecast && <p className="mt-2 text-sm text-dim">Projected {pts(forecast.mine)} to {pts(forecast.theirs)} with the recommended lineup, about a {Math.round(forecast.winChance * 100)}% chance to win.</p>}
+      {forecast && <p className="mt-2 text-sm">{started && `Projected to finish ${pts(forecast.mine)} to ${pts(forecast.theirs)}. `}About a {Math.round(forecast.winChance * 100)}% chance to win with your best lineup.</p>}
       <div className="mt-3 grid gap-2">
         <Lineup app={app} league={league} side={matchup.mine} title="My starters" />
         {matchup.opponent && opponent && <Lineup app={app} league={league} side={matchup.opponent} title={`${teamLabel(opponent)}'s starters`} />}

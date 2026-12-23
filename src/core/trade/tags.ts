@@ -47,7 +47,7 @@ export function tagAssets(ctx: TradeContext): TaggedAsset[] {
     } else if (asset.app === null && asset.kind === 'player') {
       why.push({ kind: 'Opinion', text: "The app's numbers see a replacement-level player, but it can't judge potential well. The market is the better guide here." })
     } else {
-      why.push({ kind: 'Opinion', text: asset.kind === 'pick' ? 'A rebuild runs on picks. Move one only for a clear win.' : 'The app and the market agree, so only a good offer should move you.' })
+      why.push({ kind: 'Opinion', text: asset.kind === 'pick' ? 'A rebuild runs on picks. Move one only for a clear win.' : 'The app agrees with the trade value, so only a good offer should move you.' })
     }
     return { asset, tag, direction: d.direction, why: [...why, d.why] }
   })

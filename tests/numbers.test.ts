@@ -13,6 +13,9 @@ import { parseTeam } from '../src/platforms/sleeper/index.ts'
 import { parseSettings } from '../src/platforms/sleeper/settings.ts'
 import { fantasyCalcParts, mix, parseDynastyDealer, parseFantasyCalc, pickKey } from '../src/sources/market.ts'
 import { parseProjections } from '../src/sources/projections.ts'
+import { GLOSSARY, GUIDE } from '../src/ui/glossary.ts'
+import { priceOpinion, valueRanks } from '../src/core/ranks.ts'
+import type { PlayerNumbers } from '../src/core/numbers.ts'
 import { player, rawLeague, rawRoster } from './fixtures.ts'
 
 const rules = (r: Record<string, number>): ScoringRule[] => Object.entries(r).map(([key, points]) => ({ key, points, label: key, understood: true }))
@@ -251,5 +254,20 @@ describe('format changes value', () => {
     const young = age('2003-01-01'), old = age('1995-01-01')
     expect(young.longTerm!).toBeGreaterThan(old.longTerm!)
     expect(young.now).toBe(old.now)
+  })
+})
+
+describe('reading the numbers', () => {
+  const n = (id: string, position: string, market: number | null, appIndex: number | null = market) => ({ player: player(id, { positions: [position] }), market, appIndex }) as PlayerNumbers
+  it('ranks players within their position and leaves unlisted players out', () => {
+    const r = valueRanks([n('a', 'WR', 900), n('b', 'RB', 1000), n('c', 'WR', 950), n('d', 'WR', null)])
+    expect(Object.fromEntries(r.position)).toEqual({ a: 2, b: 1, c: 1 })
+    expect(r.top).toBe(1000)
+  })
+  it('puts the gap between app and market into words', () => {
+    expect([n('a', 'WR', 1000, 1300), n('a', 'WR', 1000, 700), n('a', 'WR', 1000, 1100), n('a', 'WR', 1000, null), n('a', 'WR', null)].map(priceOpinion)).toEqual(['more', 'less', 'same', 'backup', null])
+  })
+  it('explains every term in the guide', () => {
+    expect(GUIDE.flatMap((g) => g.terms).sort()).toEqual(Object.keys(GLOSSARY).sort())
   })
 })

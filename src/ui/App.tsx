@@ -9,6 +9,7 @@ import { SignIn } from './screens/SignIn.tsx'
 import { TeamScreen } from './screens/Team.tsx'
 import { Trades } from './screens/Trades.tsx'
 import { PlayerSheet } from './PlayerSheet.tsx'
+import { currentTab } from './nav.ts'
 import { useApp, type AppState } from './useApp.ts'
 import { useNumbers } from './useNumbers.ts'
 
@@ -22,7 +23,7 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
-const readTab = (): Tab => TABS.find((t) => `#/${t.id}` === location.hash)?.id ?? 'home'
+const readTab = (): Tab => TABS.find((t) => t.id === currentTab())?.id ?? 'home'
 const STALE_LEAGUE = 6 * 3_600_000
 const STALE_NFL = 36 * 3_600_000
 

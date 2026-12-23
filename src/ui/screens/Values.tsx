@@ -1,21 +1,14 @@
 import { tagAssets, type TaggedAsset } from '../../core/trade/tags.ts'
-import type { PlayerNumbers } from '../../core/numbers.ts'
+import { priceOpinion } from '../../core/ranks.ts'
 import { TRAINED_ON } from '../../core/value/dynasty.ts'
-import { ago, STANCE_LABEL } from '../format.ts'
+import { ago, OPINION, STANCE_LABEL } from '../format.ts'
 import { useMemo } from 'react'
-import { Card, ClaimLine, Fold, Notice, PlayerRow } from '../parts.tsx'
+import { Amount, Card, ClaimLine, Fold, Heading, Notice, PlayerRow, TagChip } from '../parts.tsx'
 import type { NumbersState } from '../useNumbers.ts'
 
 const whole = (n: number) => Math.round(n).toLocaleString('en-US')
 
-/** The app's view next to the market's. Small gaps aren't worth calling out. */
-export function gapText(n: PlayerNumbers): { text: string; tone: string } | null {
-  if (n.market === null) return null
-  if (n.appIndex === null) return { text: 'App: replacement level', tone: 'text-dim' }
-  const gap = n.appIndex / n.market - 1
-  if (Math.abs(gap) < 0.15) return { text: 'App agrees', tone: 'text-dim' }
-  return { text: `App ${whole(n.appIndex)}`, tone: gap > 0 ? 'text-accent' : 'text-warn' }
-}
+const TONE = { more: 'text-accent', less: 'text-warn', same: 'text-dim', backup: 'text-dim' } as const
 
 export function Values({ numbers }: { numbers: NumbersState }) {
   const tags = useMemo(() => (numbers.trade ? tagAssets(numbers.trade) : []), [numbers.trade])
@@ -27,21 +20,26 @@ export function Values({ numbers }: { numbers: NumbersState }) {
   const longTerm = format !== 'redraft'
   return (
     <>
+      <Heading title="What your team is worth" help={['tradeValue', 'positionRank', 'appView', 'tags', 'direction']}>
+        The number is what other managers pay in real trades. Higher is better. Tap a player for more.
+      </Heading>
       {!market && <Notice>Trade values {numbers.marketError ? `couldn't load. ${numbers.marketError}` : 'are loading.'}</Notice>}
-      {longTerm && !stance && <Notice>Set your stance under More. It changes how much this season counts.</Notice>}
-      <Moves title="Sell high" list={tags.filter((t) => t.tag === 'Sell high')} />
-      <Moves title="Shop" list={tags.filter((t) => t.tag === 'Shop')} />
-      <Card title="Trade value" aside={numbers.marketSavedAt ? ago(numbers.marketSavedAt) : undefined}>
-        <p className="mb-1 text-sm text-dim">The bold number is the market. Below it is the app's own value on the same scale.</p>
+      {longTerm && !stance && <Notice action={<a href="#/more" className="inline-flex min-h-11 shrink-0 items-center font-semibold underline">Set it</a>}>Tell the app if you're contending or rebuilding.</Notice>}
+      <Moves title="Sell high" note="Others pay more than the app thinks these are worth." list={tags.filter((t) => t.tag === 'Sell high')} />
+      <Moves title="Shop" note="You can spare these, so see what you can get." list={tags.filter((t) => t.tag === 'Shop')} />
+      <Card title="All players" aside={numbers.marketSavedAt ? ago(numbers.marketSavedAt) : undefined}>
         <ul>
           {mine.map((n) => {
-            const gap = gapText(n)
             const label = tagOf.get(n.player.id)
-            const worth = longTerm && n.longTerm !== null ? `Now ${whole(n.now)} · Long term ${whole(n.longTerm)}` : `${whole(n.now)} rest of season`
+            const opinion = priceOpinion(n)
+            const place = numbers.ranks?.position.get(n.player.id)
             return (
               <PlayerRow key={n.player.id} id={n.player.id} player={n.player}
-                tag={label ? `${label.tag}, ${label.direction.toLowerCase()} · ${worth}` : worth}
-                right={<><b>{n.market === null ? 'Not listed' : whole(n.market)}</b>{gap && <div className={gap.tone}>{gap.text}</div>}</>} />
+                tag={<span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
+                  {label && <TagChip tag={label.tag} />}
+                  {opinion && <span className={TONE[opinion]}>App: {OPINION[opinion].toLowerCase()}</span>}
+                </span>}
+                right={n.market === null ? <span className="text-dim">Not listed</span> : <Amount value={whole(n.market)} unit={place ? `${n.player.positions[0]}${place}` : 'unranked'} />} />
             )
           })}
         </ul>
@@ -61,9 +59,9 @@ export function Values({ numbers }: { numbers: NumbersState }) {
       )}
       <Fold title="How this works">
         <div className="grid gap-2 text-sm">
-          <p><b>Now</b> is projected points above a replacement starter through week {all.finalWeek}. Fantasy playoff weeks count 1.5 times.</p>
-          {longTerm && <p><b>Long term</b> is expected points above replacement over the next four seasons. It uses two seasons of production, age, experience and draft position, with weights learned from {TRAINED_ON} careers. Your stance{stance ? ` (${STANCE_LABEL[stance].toLowerCase()})` : ''} sets how much later years count.</p>}
-          {!longTerm && <p>Future seasons count for nothing in redraft.</p>}
+          <p>The app's own value comes from extra points: how much more a player should score than an easy-to-get backup at the same position.</p>
+          {longTerm ? <p>It looks at the next four seasons, using two seasons of production, age, experience and draft position, with weights learned from {TRAINED_ON} careers. Your goal{stance ? ` (${STANCE_LABEL[stance].toLowerCase()})` : ''} sets how much later years count.</p>
+            : <p>It covers this season through week {all.finalWeek}, and fantasy playoff weeks count 1.5 times. Future seasons count for nothing in redraft.</p>}
           {longTerm && <p>Contracts and team changes are shown on each player but don't move the app's number yet.</p>}
           <p>Market values come from real trades on <a className="font-semibold text-accent" href="https://fantasycalc.com">FantasyCalc.com</a>{market?.second && <>, averaged with <a className="font-semibold text-accent" href="https://www.dynastydealer.com">Dynasty Dealer</a></>}{numbers.marketNote ? `. For this league the app ${numbers.marketNote}` : ''}.</p>
         </div>
@@ -72,10 +70,10 @@ export function Values({ numbers }: { numbers: NumbersState }) {
   )
 }
 
-function Moves({ title, list }: { title: string; list: TaggedAsset[] }) {
+function Moves({ title, note, list }: { title: string; note: string; list: TaggedAsset[] }) {
   if (list.length === 0) return null
   return (
-    <Fold title={title} aside={list.length}>
+    <Fold title={<>{title}<span className="block text-sm font-normal text-dim">{note}</span></>} aside={list.length}>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-4">
         {list.map((t) => (
           <li key={t.asset.key}>

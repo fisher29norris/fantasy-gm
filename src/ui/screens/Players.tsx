@@ -1,7 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { freeAgents, usablePositions } from '../../core/players.ts'
 import { ago, compact, pts } from '../format.ts'
-import { Button, Card, PlayerRow, Segments } from '../parts.tsx'
+import { Amount, Button, Card, Heading, PlayerRow, Segments } from '../parts.tsx'
 import type { AppState } from '../useApp.ts'
 import type { NumbersState } from '../useNumbers.ts'
 import { Loading } from './Loading.tsx'
@@ -40,6 +40,7 @@ export function Players({ app, numbers }: { app: AppState; numbers: NumbersState
   const reset = (change: () => void) => { change(); setShown(PAGE) }
   return (
     <>
+      <Heading title="Free agents" help={['projection', 'extraPoints', 'adds']}>Players no one in your league owns.</Heading>
       <div className="grid gap-2">
         <label>
           <span className="sr-only">Search free agents</span>
@@ -54,7 +55,7 @@ export function Players({ app, numbers }: { app: AppState; numbers: NumbersState
         </div>
         <Segments label="Sort by" options={sorts} value={sort} onChange={(s) => reset(() => setSort(s))} />
         <p className="text-sm text-dim">
-          {sort === 'week' ? 'Projected points in this league, Sleeper and the app combined. ' : sort === 'value' ? (longTerm ? 'Expected points above replacement over the next four seasons. ' : 'Projected points above replacement through the fantasy playoffs. ') : trending ? `Most added across Sleeper in 24 hours first, as of ${ago(app.trending.savedAt)}. ` : 'Add counts are unavailable, so this uses Sleeper\'s search order. '}
+          {sort === 'week' ? 'The number is projected points this week. ' : sort === 'value' ? (longTerm ? 'The number is extra points over an easy-to-get backup, across the next four seasons. ' : 'The number is extra points over an easy-to-get backup, through the fantasy playoffs. ') : trending ? `Most added across Sleeper in 24 hours first, as of ${ago(app.trending.savedAt)}. ` : 'Add counts are unavailable, so this uses Sleeper\'s search order. '}
           Add and drop advice isn't built yet. Search to include players without a team.
         </p>
       </div>
@@ -63,8 +64,8 @@ export function Players({ app, numbers }: { app: AppState; numbers: NumbersState
           <ul>{results.slice(0, shown).map((p) => {
             const adds = trending?.get(p.id)
             const n = all?.players.get(p.id)
-            if (sort !== 'adds' && n) return <PlayerRow key={p.id} id={p.id} player={p} right={<b>{sort === 'week' ? pts(n.week.points) : Math.round(longTerm ? n.longTerm ?? 0 : n.now)}</b>} />
-            return <PlayerRow key={p.id} id={p.id} player={p} right={adds ? <><b>{compact(adds)}</b><br /><span className="text-dim">adds</span></> : undefined} />
+            if (sort !== 'adds' && n) return <PlayerRow key={p.id} id={p.id} player={p} right={sort === 'week' ? <Amount value={pts(n.week.points)} unit="points" /> : <Amount value={String(Math.round(longTerm ? n.longTerm ?? 0 : n.now))} unit="extra pts" />} />
+            return <PlayerRow key={p.id} id={p.id} player={p} right={adds ? <Amount value={compact(adds)} unit="adds" /> : undefined} />
           })}</ul>
         )}
         {results.length > shown && <div className="mt-3 grid"><Button quiet onClick={() => setShown(shown + PAGE)}>Show more</Button></div>}
