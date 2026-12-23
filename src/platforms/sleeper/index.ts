@@ -138,9 +138,22 @@ export function createSleeper(get: Fetcher = fetchSleeper): Platform {
         lastDraftedSeason: drafted.length ? Math.max(...drafted) : null,
         draftRounds: typeof rounds === 'number' && rounds > 0 ? rounds : null,
         matchup,
+        tradesAllowed: raw.settings.disable_trades !== 1,
         week,
         phase,
       }
+    },
+
+    async tradeCounts(id) {
+      const state = await get<RawState>('/state/nfl')
+      const last = Math.min(18, Math.max(1, state.week))
+      const weeks = await Promise.all(Array.from({ length: last }, (_, i) =>
+        get<{ type: string; status: string; roster_ids: number[] }[] | null>(`/league/${id}/transactions/${i + 1}`)))
+      const counts: Record<number, number> = {}
+      for (const t of weeks.flatMap((w) => w ?? [])) {
+        if (t.type === 'trade' && t.status === 'complete') for (const r of t.roster_ids) counts[r] = (counts[r] ?? 0) + 1
+      }
+      return counts
     },
 
     async trendingAdds() {

@@ -8,6 +8,8 @@ export interface Platform {
   findUser(username: string): Promise<PlatformUser | null>
   leagues(userId: string): Promise<LeagueSummary[]>
   league(id: string, userId: string): Promise<League>
+  /** Completed trades this season, by roster ID. */
+  tradeCounts(leagueId: string): Promise<Record<number, number>>
   /** Adds across the platform over the past 24 hours, by player ID. */
   trendingAdds(): Promise<Map<string, number>>
 }

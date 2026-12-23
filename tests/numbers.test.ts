@@ -191,7 +191,7 @@ function setup(change: { players?: Partial<Record<string, Partial<Player>>>; sta
   const league: League = {
     id: 'L', name: 'T', season: 2026, status: 'in_season', previousId: null, settings: parseSettings(raw),
     teams: [parseTeam(rawRoster(1, { players: ours, reserve: change.ir ?? null }), new Map()), parseTeam(rawRoster(2, { players: ['o1'] }), new Map())],
-    myRosterId: 1, tradedPicks: [], lastDraftedSeason: 2026, draftRounds: 2, week: 5, phase: 'regular',
+    myRosterId: 1, tradedPicks: [], lastDraftedSeason: 2026, draftRounds: 2, week: 5, phase: 'regular', tradesAllowed: true,
     matchup: { week: 5, mine: { rosterId: 1, points: 0, starterPoints: [], starters: change.starters ?? ['q1', 'r1', 'w1', 'w3', 'q2'] }, opponent: { rosterId: 2, points: 0, starters: ['o1'], starterPoints: [] } },
   }
   const outside = new Map([5, 6].map((w) => [w, Object.fromEntries(info.map(([id, , pts]) => [id, { rec_yd: pts * 10 }]))]))
