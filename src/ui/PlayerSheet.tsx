@@ -44,7 +44,7 @@ export function PlayerSheet({ id, app, numbers, onClose }: { id: string; app: Ap
               ['Sleeper (RotoWire)', n.week.outside === null ? 'None' : pts(n.week.outside)],
               ["App's own estimate", n.week.own === null ? 'None' : pts(n.week.own)],
               ...(n.week.spread !== null ? [['Gap between them', pts(n.week.spread)] as [string, string]] : []),
-              ...(Math.abs(n.week.teammates) >= 0.1 ? [['App's change for teammates out or back', `${n.week.teammates > 0 ? '+' : ''}${pts(n.week.teammates)}`] as [string, string]] : []),
+              ...(Math.abs(n.week.teammates) >= 0.1 ? [["App's change for teammates out or back", `${n.week.teammates > 0 ? '+' : ''}${pts(n.week.teammates)}`] as [string, string]] : []),
               ...(label ? [['Type of start', label] as [string, string]] : []),
             ]} />}
           </Section>
