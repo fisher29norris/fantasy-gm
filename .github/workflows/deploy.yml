@@ -1,0 +1,62 @@
+name: Build data and deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # 11:20 UTC: after overnight NFL stat updates, before US mornings.
+    - cron: '20 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Sleeper asks for at most one player-file download a day, so releases reuse the day's copy.
+      - id: day
+        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: sleeper-players-${{ steps.day.outputs.day }}
+      - run: npm ci
+      - run: npm test
+      # A failed download stops here and leaves the last good site live.
+      - run: npm run data
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      # GitHub turns off schedules in public repositories after 60 days without activity.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        run: |
+          if [ $(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 )) -ge 7 ]; then
+            date -u +%FT%TZ > data-status.txt
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git add data-status.txt
+            git commit -m "Record weekly data status"
+            git push
+          fi

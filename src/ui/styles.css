@@ -1,0 +1,34 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f2; --card: #ffffff; --raised: #e8ece6; --line: #d9dfd6; --ink: #15211b; --dim: #55635b;
+  --accent: #14683d; --on-accent: #ffffff; --warn: #8a4b00; --warn-bg: #fdf0db; --bad: #a92a1e;
+  --qb: #a62358; --rb: #14683d; --wr: #1a5c96; --te: #915000; --other: #55635b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0c1512; --card: #14201b; --raised: #1e2d26; --line: #283a31; --ink: #edf3ee; --dim: #9fb0a6;
+    --accent: #5fd08a; --on-accent: #06130c; --warn: #f2bd6b; --warn-bg: #2d2412; --bad: #ff8d7f;
+    --qb: #ff8fb8; --rb: #5fd08a; --wr: #84bff5; --te: #f2b05e; --other: #9fb0a6;
+  }
+}
+@theme inline {
+  --color-bg: var(--bg); --color-card: var(--card); --color-raised: var(--raised); --color-line: var(--line);
+  --color-ink: var(--ink); --color-dim: var(--dim); --color-accent: var(--accent); --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn); --color-warn-bg: var(--warn-bg); --color-bad: var(--bad);
+}
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  button, select, summary { cursor: pointer; }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  input, select { font-size: 16px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .spin { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}
