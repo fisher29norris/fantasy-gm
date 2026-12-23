@@ -21,6 +21,8 @@ export interface PlayerNumbers {
   rest: Projection[]
   results: { week: number; points: number }[]
   consistency: Consistency | null
+  /** Points in a normal healthy week: rest-of-season projection in redraft, two-season average in dynasty. */
+  typical: number
   /** Points above replacement for the rest of this season. */
   now: number
   /** Dynasty and keeper only: expected points above replacement in each of the next four seasons. */
@@ -42,6 +44,8 @@ export interface LeagueNumbers {
   inSeason: boolean
   players: Map<string, PlayerNumbers>
   replacement: Record<string, number>
+  /** Replacement level for `typical` points. */
+  typicalReplacement: Record<string, number>
   projector: Projector
 }
 
@@ -97,6 +101,7 @@ export function leagueNumbers(input: NumbersInput): LeagueNumbers {
       : null
     players.set(r.player.id, {
       player: r.player, rest: r.rest, results: r.results, consistency: r.consistency, now,
+      typical: longRun ? longRun[i]!.points || r.perWeek : r.perWeek,
       week: r.rest[0] ?? projector.project(r.player, week),
       years, longTerm: years && longTermValue(years, stance),
       market: market?.values[r.player.id] ?? null, trend: market?.trend[r.player.id] ?? null,
@@ -104,7 +109,7 @@ export function leagueNumbers(input: NumbersInput): LeagueNumbers {
     })
   })
   rankAgainstMarket([...players.values()], stance)
-  return { week, finalWeek, inSeason, players, replacement, projector }
+  return { week, finalWeek, inSeason, players, replacement, typicalReplacement: longReplacement ?? replacement, projector }
 }
 
 /** Without a birth date, assume a typical age for the player's experience. */

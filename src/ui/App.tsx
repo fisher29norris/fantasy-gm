@@ -7,6 +7,7 @@ import { More } from './screens/More.tsx'
 import { Players } from './screens/Players.tsx'
 import { SignIn } from './screens/SignIn.tsx'
 import { TeamScreen } from './screens/Team.tsx'
+import { Trades } from './screens/Trades.tsx'
 import { PlayerSheet } from './PlayerSheet.tsx'
 import { useApp, type AppState } from './useApp.ts'
 import { useNumbers } from './useNumbers.ts'
@@ -14,8 +15,9 @@ import { useNumbers } from './useNumbers.ts'
 const TABS = [
   { id: 'home', label: 'Home', icon: 'M3 9.5 10 4l7 5.5V17h-4.5v-4.5h-5V17H3z' },
   { id: 'team', label: 'My team', icon: 'M7 3 3 5.5l1.5 3L6 8v9h8V8l1.5.5 1.5-3L13 3a3 3 0 0 1-6 0z' },
+  { id: 'trades', label: 'Trades', icon: 'M4 7h12m-3-3 3 3-3 3M16 13H4m3-3-3 3 3 3' },
   { id: 'league', label: 'League', icon: 'M4 17V9m6 8V4m6 13v-6' },
-  { id: 'players', label: 'Free agents', icon: 'M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zm4.5-1.5L17 17' },
+  { id: 'players', label: 'Players', icon: 'M9 15A6 6 0 1 0 9 3a6 6 0 0 0 0 12zm4.5-1.5L17 17' },
   { id: 'more', label: 'More', icon: 'M4 6h12M4 10h12M4 14h12' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
@@ -45,12 +47,13 @@ export function App() {
         <Freshness app={app} />
         {tab === 'home' && <Home app={app} numbers={numbers} />}
         {tab === 'team' && <TeamScreen app={app} numbers={numbers} />}
+        {tab === 'trades' && <Trades key={app.leagueId} app={app} numbers={numbers} />}
         {tab === 'league' && <LeagueScreen app={app} />}
         {tab === 'players' && <Players app={app} numbers={numbers} />}
         {tab === 'more' && <More app={app} />}
       </main>
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:inset-y-0 lg:right-auto lg:w-52 lg:border-t-0 lg:border-r lg:pt-4">
-        <ul className="grid grid-cols-5 lg:grid-cols-1 lg:gap-1 lg:px-3">
+        <ul className="grid grid-cols-6 lg:grid-cols-1 lg:gap-1 lg:px-3">
           {TABS.map((t) => (
             <li key={t.id}>
               <a href={`#/${t.id}`} aria-current={tab === t.id ? 'page' : undefined}

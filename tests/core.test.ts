@@ -11,7 +11,7 @@ import { player, rawLeague, rawRoster } from './fixtures.ts'
 const league = (change: Partial<League> = {}): League => ({
   id: 'L1', name: 'Test', season: 2026, status: 'in_season', previousId: null, settings: parseSettings(rawLeague()),
   teams: [1, 2, 3].map((n) => parseTeam(rawRoster(n), new Map())), myRosterId: 1, tradedPicks: [], lastDraftedSeason: 2026,
-  draftRounds: 2, matchup: null, week: 5, phase: 'regular', ...change,
+  draftRounds: 2, matchup: null, tradesAllowed: true, week: 5, phase: 'regular', ...change,
 })
 const index = (...list: ReturnType<typeof player>[]) => new Map(list.map((p) => [p.id, p]))
 

@@ -23,7 +23,7 @@ export function TeamScreen({ app, numbers }: { app: AppState; numbers: NumbersSt
     <>
       <Segments label="View" options={VIEWS} value={view} onChange={setView} />
       {view === 'lineup' && <Lineup league={league} numbers={numbers} />}
-      {view === 'values' && <Values league={league} numbers={numbers} />}
+      {view === 'values' && <Values numbers={numbers} />}
       {view === 'roster' && <Roster league={league} team={me} players={app.players} />}
       {view === 'roster' && picks && <Card title="Future picks"><PickList league={league} picks={picks} /></Card>}
     </>

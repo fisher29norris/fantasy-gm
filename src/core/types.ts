@@ -115,6 +115,8 @@ export interface League extends LeagueSummary {
   lastDraftedSeason: number | null
   draftRounds: number | null
   matchup: Matchup | null
+  /** False when the commissioner has turned trades off. */
+  tradesAllowed: boolean
   week: number
   phase: 'preseason' | 'regular' | 'playoffs' | 'offseason'
 }

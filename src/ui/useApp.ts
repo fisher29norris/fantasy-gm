@@ -26,6 +26,7 @@ export function useApp() {
   const [projections, setProjections] = useState<Record<number, Loaded<WeekProjections>>>({})
   const [fantasyCalc, setFantasyCalc] = useState<Record<string, Loaded<MarketValues>>>({})
   const [dynastyDealer, setDynastyDealer] = useState<Loaded<MarketValues>>(EMPTY)
+  const [tradeCounts, setTradeCounts] = useState<Record<string, Loaded<Record<number, number>>>>({})
   const [refreshing, setRefreshing] = useState(false)
   const lastRun = useRef(0)
   const generation = useRef(0)
@@ -75,12 +76,14 @@ export function useApp() {
         setLeagues((all) => ({ ...all, [id]: s }))
         if (s.data) loadNumbers(s.data)
       }))
+    const loadTrades = (id: string) => loadAged(store, `league-trades:${id}`, 12 * HOUR, () => platform.tradeCounts(id),
+      live((s) => setTradeCounts((all) => ({ ...all, [id]: s }))))
     const started = new Set<string>()
     const loadLeagues = async () => {
       const jobs: Promise<void>[] = []
       await loadSaved<LeagueSummary[]>(store, `leagues:${userId}`, () => platform.leagues(userId), live((s) => {
         setSummaries(s)
-        for (const l of s.data ?? []) if (!started.has(l.id)) { started.add(l.id); jobs.push(loadLeague(l.id)) }
+        for (const l of s.data ?? []) if (!started.has(l.id)) { started.add(l.id); jobs.push(loadLeague(l.id)); queue(`trades-${l.id}`, () => loadTrades(l.id)) }
       }))
       await Promise.all(jobs)
     }
@@ -114,7 +117,7 @@ export function useApp() {
   const formatOf = (l: League): Format | null => prefs.leagues[l.id]?.format ?? l.settings.detectedFormat
 
   return {
-    prefs, nfl, players, summaries, leagues, leagueId, league, trending, projections, fantasyCalc, dynastyDealer, refreshing, refresh, formatOf,
+    prefs, nfl, players, summaries, leagues, leagueId, league, trending, projections, fantasyCalc, dynastyDealer, tradeCounts, refreshing, refresh, formatOf,
     signIn: async (username: string) => {
       const user = await platform.findUser(username)
       if (user) save(() => ({ ...NO_PREFS, user }))
@@ -124,6 +127,7 @@ export function useApp() {
       generation.current++
       await store.remove('league')
       setLeagues({})
+      setTradeCounts({})
       setSummaries(EMPTY)
       save(() => NO_PREFS)
     },

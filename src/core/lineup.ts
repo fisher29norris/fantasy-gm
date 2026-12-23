@@ -3,6 +3,9 @@ import type { League, Player } from './types.ts'
 
 /** Statuses that mean a player is not expected to play. */
 const OUT = new Set(['Out', 'IR', 'PUP', 'Sus', 'NA', 'DNR', 'COV'])
+/** Questionable tags are routine; these aren't. */
+export const seriousInjury = (injury: string | null) => injury !== null && !/^(questionable|probable|na)$/i.test(injury)
+
 export const isOut = (p: Player) => p.injury !== null && OUT.has(p.injury)
 
 export interface LineupIssue { slot: string; kind: 'empty' | 'out' | 'no-team'; player: Player | null }
