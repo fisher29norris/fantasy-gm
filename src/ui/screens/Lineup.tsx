@@ -76,7 +76,7 @@ export function Lineup({ league, numbers }: { league: League; numbers: NumbersSt
       ))}
       <Fold title="How this works">
         <div className="grid gap-2 text-sm">
-          <p>Projections combine Sleeper (from RotoWire, 60%) with the app's own estimate (40%), scored with this league's rules. The app's estimate uses recent usage, the opponent and betting lines.</p>
+          <p>Projections combine Sleeper (from RotoWire, 60%) with the app's own estimate (40%), scored with this league's rules. The app's estimate uses recent usage, injured teammates, the opponent and betting lines.</p>
           <p>Low and high games are the 25th and 80th percentile of this season's scores. Risky means an injury status, fewer than four games, or two sources far apart.</p>
           <p>Win chance assumes your opponent keeps their current lineup. Players are locked once their game starts, and doubtful players count as out.</p>
           {projections.updatedAt && <p>Sleeper projections last changed {ago(projections.updatedAt)}.</p>}

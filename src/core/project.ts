@@ -1,5 +1,6 @@
-import { applyMatchup, isSkill, NEUTRAL } from './estimate.ts'
+import { applyMatchup, isSkill, NEUTRAL, type Skill } from './estimate.ts'
 import { score, toLine, type StatLine } from './scoring.ts'
+import { crewOf, shiftWork, unpackWork, type Crew, type Work } from './teammates.ts'
 import type { Player, ScoringRule } from './types.ts'
 
 /** Share of the app's own estimate in the combined number. Chosen on 2025 results; see scripts/research/backtest.ts. */
@@ -17,6 +18,8 @@ export interface SeasonData {
   last: Record<string, number[]>
   base: Record<string, number[]>
   matchups: Record<string, [number, number]>
+  work?: Record<string, number[]>
+  practice?: string[]
 }
 /** Outside projections by week, then player ID. */
 export type OutsideProjections = ReadonlyMap<number, Record<string, StatLine>>
@@ -29,6 +32,8 @@ export interface Projection {
   points: number
   outside: number | null
   own: number | null
+  /** Part of `own` that comes from teammates being newly out or back. */
+  teammates: number
   /** Gap between the two sources; null when only one exists. */
   spread: number | null
   opponent: string | null
@@ -50,13 +55,35 @@ export class Projector {
   private outside: OutsideProjections
   private rules: ScoringRule[]
   private currentWeek: number
+  private work = new Map<string, Work>()
+  private squads = new Map<string, { player: Player; position: Skill; work: Work }[]>()
+  private crews = new Map<string, Crew>()
 
-  constructor(data: SeasonData, outside: OutsideProjections, rules: ScoringRule[], currentWeek: number) {
+  /** Pass every NFL player, not one league's, so teammates' injuries can be counted. Without them that step is skipped. */
+  constructor(data: SeasonData, outside: OutsideProjections, rules: ScoringRule[], currentWeek: number, players: Iterable<Player> = []) {
     this.data = data
     this.outside = outside
     this.rules = rules
     this.currentWeek = currentWeek
     for (const g of data.games) { this.games.set(`${g.home}-${g.week}`, g); this.games.set(`${g.away}-${g.week}`, g) }
+    const practice = new Set(data.practice)
+    for (const player of players) {
+      const row = player.gsisId ? data.work?.[player.gsisId] : undefined
+      const position = player.positions[0]
+      if (!row || !player.team || !isSkill(position)) continue
+      const work = unpackWork(row)
+      if (practice.has(player.gsisId!)) continue
+      this.work.set(player.id, work)
+      const squad = this.squads.get(player.team)
+      if (squad) squad.push({ player, position, work }); else this.squads.set(player.team, [{ player, position, work }])
+    }
+  }
+
+  private crew(team: string, week: number): Crew {
+    const key = `${team}-${week}`
+    let crew = this.crews.get(key)
+    if (!crew) this.crews.set(key, (crew = crewOf((this.squads.get(team) ?? []).filter((x) => !willMiss(x.player, week - this.currentWeek)))))
+    return crew
   }
 
   game = (team: string | null, week: number) => (team ? this.games.get(`${team}-${week}`) : undefined)
@@ -64,7 +91,7 @@ export class Projector {
   project(p: Player, week: number): Projection {
     const g = this.game(p.team, week)
     const empty: Projection = {
-      week, status: 'no-team', points: 0, outside: null, own: null, spread: null,
+      week, status: 'no-team', points: 0, outside: null, own: null, teammates: 0, spread: null,
       opponent: g ? (g.home === p.team ? g.away : g.home) : null, home: g?.home === p.team, kickoff: g ? Date.parse(g.kickoff) : null,
     }
     if (!p.team) return empty
@@ -74,14 +101,24 @@ export class Projector {
     const outside = theirs ? score(theirs, this.rules, position) : null
     const base = p.gsisId ? this.data.base[p.gsisId] : undefined
     let own: number | null = null
+    let teammates = 0
     // With the week's outside projections loaded, a player missing from them isn't expected to play.
     if (base && isSkill(position) && (theirs || !this.outside.has(week))) {
       const m = this.data.matchups[`${position}-${p.team}-${week}`]
-      own = score(applyMatchup(toLine(base), m ? { yards: m[0], touchdowns: m[1] } : NEUTRAL), this.rules, position)
+      const points = (line: StatLine) => score(applyMatchup(line, m ? { yards: m[0], touchdowns: m[1] } : NEUTRAL), this.rules, position)
+      const line = toLine(base)
+      own = points(line)
+      const work = this.work.get(p.id)
+      // A player who is out himself keeps his usual workload, since he isn't part of the available group.
+      if (work && !willMiss(p, week - this.currentWeek)) {
+        const shifted = points(shiftWork(line, position, work, this.crew(p.team, week)))
+        teammates = shifted - own
+        own = shifted
+      }
     }
     const both = outside !== null && own !== null
     const points = both ? outside * (1 - OWN_SHARE) + own! * OWN_SHARE : (outside ?? own)
-    const detail = { ...empty, outside, own, spread: both ? Math.abs(outside - own!) : null }
+    const detail = { ...empty, outside, own, teammates, spread: both ? Math.abs(outside - own!) : null }
     if (willMiss(p, week - this.currentWeek)) return { ...detail, status: 'out' }
     if (points === null) return { ...detail, status: 'no-projection' }
     return { ...detail, status: 'playing', points }

@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
-import { impliedPoints, isSkill, matchupFor, norms, opponentFactor, PARAMS, SKILL, type GameLine, type Matchup, type Norms, type Params, type Skill } from '../../src/core/estimate.ts'
+import { impliedPoints, isSkill, matchupFor, norms, opponentFactor, PARAMS, SKILL, usualVolume, weigh, type GameLine, type Matchup, type Norms, type Params, type Skill } from '../../src/core/estimate.ts'
 import { STAT_KEYS, type StatLine } from '../../src/core/scoring.ts'
+import type { Work } from '../../src/core/teammates.ts'
 
 type Row = Record<string, string>
 export const parseCsv = (text: string): Row[] => Papa.parse<Row>(text, { header: true, skipEmptyLines: true }).data
@@ -105,4 +106,35 @@ export function buildModel(all: PlayerGame[], games: Game[], season: number, wee
       )
     },
   }
+}
+
+/**
+ * Each player's usual work, and what teammates usually did in his past games with his current team.
+ * `teams` maps nflverse IDs to current teams, null for none. Players missing from it are left out entirely:
+ * their availability is unknown, and treating them as gone would hand their work to someone else.
+ */
+export function buildWork(model: Model, season: number, teams: ReadonlyMap<string, string | null>): Map<string, Work> {
+  const known = [...model.history].filter(([id]) => teams.has(id)).map(([id, history]) => {
+    const recent = weigh(history, season)
+    const n = model.norms[history[0]!.position]
+    return { id, position: history[0]!.position, recent, usual: usualVolume(recent, n, 0), base: usualVolume(recent, n, PARAMS.priorGames) }
+  })
+  const played = new Map<string, typeof known>()
+  for (const p of known) for (const { g } of p.recent) {
+    if (g.season !== season) continue
+    const key = `${g.team}-${g.week}`
+    const list = played.get(key)
+    if (list) list.push(p); else played.set(key, [p])
+  }
+  return new Map(known.map((p) => {
+    const here = p.recent.filter(({ g }) => g.season === season && g.team === teams.get(p.id))
+    const total = here.reduce((a, x) => a + x.w, 0)
+    const then = { carries: 0, same: 0, cross: 0 }
+    for (const { g, w } of here) for (const o of played.get(`${g.team}-${g.week}`)!) {
+      if (o === p) continue
+      const share = w / total
+      if (o.position === p.position) { then.carries += share * o.usual.carries; then.same += share * o.usual.targets } else then.cross += share * o.usual.targets
+    }
+    return [p.id, { carries: p.usual.carries, targets: p.usual.targets, baseCarries: p.base.carries, baseTargets: p.base.targets, then: total > 0 ? then : null }]
+  }))
 }

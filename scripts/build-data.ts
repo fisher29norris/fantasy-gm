@@ -10,9 +10,10 @@ import { compressors } from 'hyparquet-compressors'
 import type { Player } from '../src/core/types.ts'
 import { baseLine, SKILL } from '../src/core/estimate.ts'
 import { STAT_KEYS, type StatLine } from '../src/core/scoring.ts'
+import { packWork } from '../src/core/teammates.ts'
 import type { DataMeta, PlayersFile, SeasonFile } from '../src/data/files.ts'
 import { buildLookups, matchPlayer } from './lib/match.ts'
-import { buildModel, parseCsv, parseGames, parseStats } from './lib/nflverse.ts'
+import { buildModel, buildWork, parseCsv, parseGames, parseStats } from './lib/nflverse.ts'
 
 const OUT = 'public/data'
 const CACHE = '.cache'
@@ -102,7 +103,8 @@ const [sleeper, roster, nflPlayers, ids] = await Promise.all([
 
 const nflRows = csv(nflPlayers)
 const draftPicks = new Map(nflRows.filter((r) => r.gsis_id && r.draft_pick).map((r) => [r.gsis_id!, Number(r.draft_pick)]))
-const lookups = buildLookups([csv(roster), csv(ids), nflRows])
+const rosterRows = csv(roster)
+const lookups = buildLookups([rosterRows, csv(ids), nflRows])
 const conflicts: DataMeta['players']['conflicts'] = []
 
 const players: Player[] = Object.values(JSON.parse(sleeper.text) as Record<string, SleeperPlayer>)
@@ -154,8 +156,11 @@ function buildSeason(generatedAt: string): SeasonFile {
   const out: SeasonFile = {
     generatedAt, season, week,
     games: games.filter((g) => g.season === season).map(({ week, home, away, kickoff }) => ({ week, home, away, kickoff })),
-    results: {}, last: {}, base: {}, matchups: {},
+    results: {}, last: {}, base: {}, matchups: {}, work: {},
+    practice: rosterRows.filter((r) => r.gsis_id && r.status === 'DEV').map((r) => r.gsis_id!),
   }
+  const teams = new Map(players.filter((p) => p.gsisId).map((p) => [p.gsisId!, p.team]))
+  for (const [id, w] of buildWork(model, season, teams)) out.work![id] = packWork(w)
   for (const g of thisSeason) if (wanted.has(g.id)) (out.results[g.id] ??= []).push([g.week, ...rounded(g.stats)])
   for (const [id, history] of model.history) {
     if (!wanted.has(id)) continue
